@@ -146,7 +146,9 @@ final class HistoryStore {
 
     @discardableResult
     func createPinboard(named name: String) -> Pinboard {
-        let board = Pinboard(name: name, sortIndex: (pinboards().map(\.sortIndex).max() ?? -1) + 1)
+        let existing = pinboards()
+        let board = Pinboard(name: name, sortIndex: (existing.map(\.sortIndex).max() ?? -1) + 1)
+        board.colorIndex = PinboardColor.leastUsed(by: existing).rawValue
         context.insert(board)
         save()
         return board
@@ -154,6 +156,12 @@ final class HistoryStore {
 
     func rename(_ board: Pinboard, to name: String) {
         board.name = name
+        save()
+    }
+
+    func setColor(of board: Pinboard, to color: PinboardColor) {
+        guard board.colorIndex != color.rawValue else { return }
+        board.colorIndex = color.rawValue
         save()
     }
 

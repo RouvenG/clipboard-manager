@@ -601,3 +601,52 @@ struct SearchTests {
         #expect(model.visibleItems.map(\.id) == [f.swift.id])
     }
 }
+
+struct PinboardColorTests {
+    @Test func newBoardsGetDistinctColors() {
+        let store = HistoryStore(inMemory: true)
+        let colors = (0..<PinboardColor.allCases.count).map { store.createPinboard(named: "Board \($0)").color }
+        #expect(colors == PinboardColor.allCases)
+        #expect(store.createPinboard(named: "One more").color == .blue)
+    }
+
+    @Test func newBoardTakesLeastUsedColor() {
+        let store = HistoryStore(inMemory: true)
+        let first = store.createPinboard(named: "First")
+        store.createPinboard(named: "Second")
+        store.setColor(of: first, to: .orange)
+        #expect(store.createPinboard(named: "Third").color == .blue)
+    }
+
+    @Test func changingColorPersists() {
+        let store = HistoryStore(inMemory: true)
+        let board = store.createPinboard(named: "Work")
+        let revision = store.revision
+        store.setColor(of: board, to: .pink)
+        #expect(store.pinboards().first?.color == .pink)
+        #expect(store.revision == revision + 1)
+        store.setColor(of: board, to: .pink)
+        #expect(store.revision == revision + 1)
+    }
+
+    @Test func boardsWithoutColorUseTheirPosition() {
+        let store = HistoryStore(inMemory: true)
+        let board = store.createPinboard(named: "Old")
+        board.colorIndex = nil
+        board.sortIndex = 2
+        #expect(board.color == .green)
+        board.sortIndex = PinboardColor.allCases.count + 1
+        #expect(board.color == .orange)
+    }
+
+    @Test func itemsKnowTheirBoards() {
+        let store = HistoryStore(inMemory: true)
+        let item = store.record(ClipSnapshot(kind: .text, text: "shared"), sourceBundleID: nil, sourceAppName: nil)
+        let work = store.createPinboard(named: "Work")
+        let home = store.createPinboard(named: "Home")
+        store.toggle(item, in: home)
+        store.toggle(item, in: work)
+        #expect(Set(item.pinboards.map(\.name)) == ["Work", "Home"])
+        #expect(Set(item.pinboards.map(\.color)) == [.blue, .orange])
+    }
+}

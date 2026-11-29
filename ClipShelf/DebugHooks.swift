@@ -97,6 +97,8 @@ final class DebugHooks {
             "status": model.status ?? "",
             "draft": model.draft,
             "names": model.visibleItems.prefix(12).map { $0.title ?? "" },
+            "boards": model.visibleItems.prefix(12).map { $0.pinboards.sorted { $0.sortIndex < $1.sortIndex }.map(\.name) },
+            "boardColors": model.boards.map { "\($0.name): \($0.color.name)" },
             "pasteboard": NSPasteboard.general.string(forType: .string) ?? "",
             "accessibility": AccessibilityPermission.isGranted,
             "pasteboardAccess": PasteboardAccess.description,
