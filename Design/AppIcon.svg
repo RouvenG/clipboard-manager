@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="0.55" stop-color="#B24BEA"/>
+      <stop offset="1" stop-color="#F0508F"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#E0509C"/>
+    </linearGradient>
+    <linearGradient id="clip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A2378"/>
+      <stop offset="1" stop-color="#24154F"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16"/>
+      <feOffset dy="14" result="blur"/>
+      <feFlood flood-color="#2A0F55" flood-opacity="0.35"/>
+      <feComposite in2="blur" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="iconShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="12"/>
+      <feOffset dy="10" result="blur"/>
+      <feFlood flood-color="#000000" flood-opacity="0.3"/>
+      <feComposite in2="blur" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="body">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+
+  <!-- Body on the macOS icon grid (824 pt squircle on a 1024 canvas). -->
+  <g filter="url(#iconShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  </g>
+  <g clip-path="url(#body)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+  </g>
+
+  <!-- Cards resting on the shelf. -->
+  <g filter="url(#shadow)">
+    <rect x="250" y="338" width="236" height="352" rx="34" fill="#FFFFFF" opacity="0.5"
+          transform="rotate(-8 354 690)"/>
+    <rect x="538" y="338" width="236" height="352" rx="34" fill="#FFFFFF" opacity="0.62"
+          transform="rotate(8 670 690)"/>
+    <rect x="367" y="290" width="290" height="400" rx="40" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Clipboard clip on the front card. -->
+  <rect x="447" y="256" width="130" height="70" rx="26" fill="url(#clip)"/>
+  <rect x="482" y="276" width="60" height="22" rx="11" fill="#FFFFFF" opacity="0.9"/>
+
+  <!-- Text lines. -->
+  <rect x="412" y="380" width="200" height="26" rx="13" fill="url(#ink)"/>
+  <rect x="412" y="436" width="152" height="26" rx="13" fill="url(#ink)" opacity="0.7"/>
+  <rect x="412" y="492" width="184" height="26" rx="13" fill="url(#ink)" opacity="0.5"/>
+  <rect x="412" y="548" width="120" height="26" rx="13" fill="url(#ink)" opacity="0.35"/>
+
+  <!-- Shelf. -->
+  <g filter="url(#shadow)">
+    <rect x="214" y="684" width="596" height="44" rx="22" fill="#FFFFFF" opacity="0.95"/>
+  </g>
+  <rect x="244" y="728" width="536" height="14" rx="7" fill="#2A0F55" opacity="0.18"/>
+</svg>
