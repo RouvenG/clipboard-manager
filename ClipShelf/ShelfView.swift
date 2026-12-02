@@ -185,7 +185,7 @@ enum DragProvider {
     }
 }
 
-private struct TabButtonStyle: ButtonStyle {
+struct TabButtonStyle: ButtonStyle {
     let isSelected: Bool
     var isDropTarget = false
 

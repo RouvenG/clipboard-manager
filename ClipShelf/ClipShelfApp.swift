@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var monitor: ClipboardMonitor!
     private var shelf: ShelfController!
     private var hotKey: HotKey!
+    private var cheatsheets: CheatsheetController!
+    private var cheatsheetHotKey: HotKey!
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var pruneTimer: Timer?
@@ -43,15 +45,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        cheatsheets = CheatsheetController(monitor: monitor)
+
         ScriptRunner.seedExampleIfNeeded()
+        CheatsheetLibrary.seedIfNeeded()
         monitor.start()
         hotKey = HotKey { [weak self] in self?.shelf.toggle() }
         if !hotKey.register(preferences.shelfShortcut) {
             hotKey.register(.shelfDefault)
         }
+        cheatsheetHotKey = HotKey { [weak self] in self?.cheatsheets.toggle() }
+        if !cheatsheetHotKey.register(preferences.cheatsheetShortcut) {
+            cheatsheetHotKey.register(.cheatsheetDefault)
+        }
         setUpStatusItem()
         #if DEBUG
-        debugHooks = DebugHooks(shelf: shelf)
+        debugHooks = DebugHooks(shelf: shelf, cheatsheets: cheatsheets)
         #endif
 
         if !AccessibilityPermission.isGranted {
@@ -71,6 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openShelf() { shelf.show() }
 
+    @objc private func openCheatsheets() { cheatsheets.show() }
+
     @objc private func togglePause() { preferences.isCapturePaused.toggle() }
 
     @objc func openSettings() {
@@ -81,7 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 backing: .buffered, defer: false)
             window.title = "ClipShelf Settings"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(store: store, hotKey: hotKey, preferences: preferences))
+            window.contentView = NSHostingView(rootView: SettingsView(store: store, hotKey: hotKey, cheatsheetHotKey: cheatsheetHotKey,
+                                                                  preferences: preferences))
             window.center()
             settingsWindow = window
         }
@@ -109,6 +121,11 @@ extension AppDelegate: NSMenuDelegate {
         let open = NSMenuItem(title: "Open Shelf", action: #selector(openShelf), keyEquivalent: shortcut.menuKeyEquivalent)
         open.keyEquivalentModifierMask = shortcut.modifierFlags
         menu.addItem(open)
+        let cheatShortcut = cheatsheetHotKey.shortcut ?? preferences.cheatsheetShortcut
+        let cheats = NSMenuItem(title: "Open Cheatsheets", action: #selector(openCheatsheets),
+                                keyEquivalent: cheatShortcut.menuKeyEquivalent)
+        cheats.keyEquivalentModifierMask = cheatShortcut.modifierFlags
+        menu.addItem(cheats)
         menu.addItem(.separator())
         let pause = NSMenuItem(title: preferences.isCapturePaused ? "Resume Capturing" : "Pause Capturing",
                                action: #selector(togglePause), keyEquivalent: "")

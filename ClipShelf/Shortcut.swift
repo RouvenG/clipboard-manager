@@ -7,6 +7,7 @@ struct Shortcut: Codable, Equatable {
     var modifiers: Int
 
     static let shelfDefault = Shortcut(keyCode: kVK_ANSI_V, modifiers: cmdKey | optionKey)
+    static let cheatsheetDefault = Shortcut(keyCode: kVK_ANSI_Slash, modifiers: cmdKey | optionKey)
 
     init(keyCode: Int, modifiers: Int) {
         self.keyCode = keyCode

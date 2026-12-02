@@ -59,6 +59,7 @@ Launch at login is a toggle in Settings > General (uses `SMAppService`; works be
 | Key | Action |
 | --- | --- |
 | ⌥⌘V | Open or close the shelf. To change it, click the shortcut in Settings > General and press a new one (it needs ⌘, ⌥ or ⌃, or use a function key). macOS doesn't report clashes with other apps' shortcuts, so pick one nothing else uses. |
+| ⌥⌘/ | Open or close the cheatsheet panel (see [Cheatsheets](#cheatsheets)) |
 | Typing | Search (text, source app, language) |
 | ← → | Move between cards |
 | Return | Paste the selected card |
@@ -90,6 +91,22 @@ Typing searches card names, text, source app, language and type, ignoring case a
 | `board:work` | Cards in a pinboard whose name matches |
 
 History older than the retention window (default 30 days, configurable, or forever) is pruned hourly. Items in pinboards never expire.
+
+## Cheatsheets
+
+⌥⌘/ opens a cheatsheet panel above the shelf (change it in Settings > General). Each sheet is a tab: typing filters it, ↑↓ select, ↩ or a click copies the command, ⇥ or ⌘1 to ⌘9 switch sheets, ⌘N creates a sheet and ⌘O opens the current one in your editor. Copied commands stay out of the history.
+
+Sheets are Markdown files in `~/Library/Application Support/ClipShelf/Cheatsheets` (Settings > General > Cheatsheets > Open in Finder), reloaded each time the panel opens. ClipShelf seeds `Vim.md` and `gcloud.md` the first time it starts; deleted starter sheets don't come back.
+
+```markdown
+# gcloud
+
+## Auth
+- `gcloud auth login` Sign in with your user account
+- `gcloud config set project PROJECT_ID` Switch the default project
+```
+
+`# Title` names the tab (the file name is the fallback), `## Section` groups entries, and each list item is a command in backticks followed by what it does. Items without backticks work too: `command — what it does`, `command: what it does`, or just the command.
 
 ## Custom scripts
 
