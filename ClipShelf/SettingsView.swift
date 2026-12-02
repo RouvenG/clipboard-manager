@@ -6,11 +6,12 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     let store: HistoryStore
     let hotKey: HotKey
+    let cheatsheetHotKey: HotKey
     @Bindable var preferences: Preferences
 
     var body: some View {
         TabView {
-            GeneralSettings(preferences: preferences, hotKey: hotKey)
+            GeneralSettings(preferences: preferences, hotKey: hotKey, cheatsheetHotKey: cheatsheetHotKey)
                 .tabItem { Label("General", systemImage: "gearshape") }
             PrivacySettings(preferences: preferences)
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
@@ -27,7 +28,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @Bindable var preferences: Preferences
     let hotKey: HotKey
-    @State private var shortcutError: String?
+    let cheatsheetHotKey: HotKey
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchError: String?
     @State private var accessibilityGranted = AccessibilityPermission.isGranted
@@ -50,18 +51,16 @@ private struct GeneralSettings: View {
                         }
                     }
                 if let launchError { Text(launchError).foregroundStyle(.red).font(.caption) }
-                LabeledContent("Open shelf") {
-                    HStack {
-                        ShortcutRecorder(
-                            shortcut: preferences.shelfShortcut,
-                            onBegin: { hotKey.unregister() },
-                            onEnd: apply)
-                        if preferences.shelfShortcut != .shelfDefault {
-                            Button("Reset") { apply(.shelfDefault) }
-                        }
-                    }
-                }
-                if let shortcutError { Text(shortcutError).foregroundStyle(.red).font(.caption) }
+                ShortcutSetting(title: "Open shelf", shortcut: $preferences.shelfShortcut,
+                                defaultShortcut: .shelfDefault, hotKey: hotKey)
+                ShortcutSetting(title: "Open cheatsheets", shortcut: $preferences.cheatsheetShortcut,
+                                defaultShortcut: .cheatsheetDefault, hotKey: cheatsheetHotKey)
+            }
+            Section("Cheatsheets") {
+                LabeledContent("Folder", value: AppPaths.cheatsheetsDirectory.path)
+                Button("Open in Finder") { NSWorkspace.shared.open(AppPaths.cheatsheetsDirectory) }
+                Text("One Markdown file per sheet with `# Title` and `## Section` headings. Each list item is a command in backticks followed by what it does, like - `gcloud auth login` Sign in. The panel opens above the shelf; click or ↩ copies a command.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("History") {
                 Picker("Keep history for", selection: $preferences.retentionDays) {
@@ -95,20 +94,42 @@ private struct GeneralSettings: View {
         }
     }
 
+}
+
+/// A recorder row for one global shortcut, registering it with its hotkey as it changes.
+private struct ShortcutSetting: View {
+    let title: String
+    @Binding var shortcut: Shortcut
+    let defaultShortcut: Shortcut
+    let hotKey: HotKey
+    @State private var error: String?
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                ShortcutRecorder(shortcut: shortcut, onBegin: { hotKey.unregister() }, onEnd: apply)
+                if shortcut != defaultShortcut {
+                    Button("Reset") { apply(defaultShortcut) }
+                }
+            }
+        }
+        if let error { Text(error).foregroundStyle(.red).font(.caption) }
+    }
+
     /// Registers the recorded shortcut, or restores the previous one when it is nil (cancelled) or refused.
-    private func apply(_ shortcut: Shortcut?) {
-        let previous = preferences.shelfShortcut
-        guard let shortcut, shortcut != previous else {
+    private func apply(_ candidate: Shortcut?) {
+        let previous = shortcut
+        guard let candidate, candidate != previous else {
             hotKey.register(previous)
-            shortcutError = nil
+            error = nil
             return
         }
-        if hotKey.register(shortcut) {
-            preferences.shelfShortcut = shortcut
-            shortcutError = nil
+        if hotKey.register(candidate) {
+            shortcut = candidate
+            error = nil
         } else {
             hotKey.register(previous)
-            shortcutError = "macOS refused \(shortcut.displayString). Kept \(previous.displayString)."
+            error = "macOS refused \(candidate.displayString). Kept \(previous.displayString)."
         }
     }
 }

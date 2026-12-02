@@ -3,6 +3,7 @@
 // Usage: swift Scripts/debug-command.swift show | hide | type:<text> | draft:<text> | name:<text> | key:<keyCode>[,cmd][,shift][,char=x]
 //        | drop:<card index>,<tab index>[,copy]
 //        | snapshot:<png path> | state:<json path> | settings:<png path>
+//        | cheats | cheatsquery:<text> | cheatsheet:<index> | cheatsnapshot:<png path>
 import Foundation
 
 guard CommandLine.arguments.count > 1 else {

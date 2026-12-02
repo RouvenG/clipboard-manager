@@ -38,6 +38,11 @@ final class Preferences {
         didSet { defaults.set(try? JSONEncoder().encode(shelfShortcut), forKey: Keys.shelfShortcut) }
     }
 
+    /// Global shortcut that opens the cheatsheet panel.
+    var cheatsheetShortcut: Shortcut {
+        didSet { defaults.set(try? JSONEncoder().encode(cheatsheetShortcut), forKey: Keys.cheatsheetShortcut) }
+    }
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -55,6 +60,9 @@ final class Preferences {
         shelfShortcut = defaults.data(forKey: Keys.shelfShortcut)
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
             .flatMap { $0.isValid ? $0 : nil } ?? .shelfDefault
+        cheatsheetShortcut = defaults.data(forKey: Keys.cheatsheetShortcut)
+            .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
+            .flatMap { $0.isValid ? $0 : nil } ?? .cheatsheetDefault
     }
 
     private enum Keys {
@@ -63,6 +71,7 @@ final class Preferences {
         static let isCapturePaused = "isCapturePaused"
         static let scriptRuntimePath = "scriptRuntimePath"
         static let shelfShortcut = "shelfShortcut"
+        static let cheatsheetShortcut = "cheatsheetShortcut"
     }
 }
 
@@ -82,6 +91,12 @@ enum AppPaths {
 
     static var scriptsDirectory: URL {
         let dir = supportDirectory.appendingPathComponent("Scripts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    static var cheatsheetsDirectory: URL {
+        let dir = supportDirectory.appendingPathComponent("Cheatsheets", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

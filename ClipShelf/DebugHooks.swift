@@ -7,10 +7,12 @@ final class DebugHooks {
     static let notificationName = Notification.Name("io.github.rouveng.clipshelf.debug")
 
     private let shelf: ShelfController
+    private let cheatsheets: CheatsheetController
     private var observer: NSObjectProtocol?
 
-    init(shelf: ShelfController) {
+    init(shelf: ShelfController, cheatsheets: CheatsheetController) {
         self.shelf = shelf
+        self.cheatsheets = cheatsheets
         observer = DistributedNotificationCenter.default().addObserver(
             forName: Self.notificationName, object: nil, queue: .main
         ) { [weak self] note in
@@ -35,6 +37,10 @@ final class DebugHooks {
         case "drop": drop(argument)
         case "state": writeState(to: argument)
         case "settings": snapshotSettings(to: argument)
+        case "cheats": cheatsheets.show()
+        case "cheatsquery": cheatsheets.model.query = argument
+        case "cheatsheet": cheatsheets.model.sheetIndex = Int(argument) ?? 0
+        case "cheatsnapshot": snapshot(cheatsheets.panel?.contentView, to: argument)
         default: NSLog("ClipShelf debug: unknown command \(command)")
         }
     }
@@ -66,7 +72,11 @@ final class DebugHooks {
     }
 
     private func snapshot(to path: String) {
-        guard let view = shelf.panel?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        snapshot(shelf.panel?.contentView, to: path)
+    }
+
+    private func snapshot(_ view: NSView?, to path: String) {
+        guard let view, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
