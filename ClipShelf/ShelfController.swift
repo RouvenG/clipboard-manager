@@ -28,6 +28,7 @@ final class ShelfController: NSObject, NSWindowDelegate {
         model.onPaste = { [weak self] item, plain in self?.paste(item, plainText: plain) }
         model.onPasteText = { [weak self] text, item in self?.paste(text: text, derivedFrom: item) }
         model.onCopy = { [weak self] item in self?.copy(item) }
+        model.onCopyText = { [weak self] text in self?.copy(text: text) }
         model.onClose = { [weak self] in self?.hide() }
         model.onOpenSettings = { [weak self] in
             self?.hide()
@@ -87,6 +88,12 @@ final class ShelfController: NSObject, NSWindowDelegate {
         PasteService.write(item, plainText: false)
         monitor.skipCurrentChange()
         store.markUsed(item)
+        hide()
+    }
+
+    private func copy(text: String) {
+        PasteService.write(text: text)
+        monitor.skipCurrentChange()
         hide()
     }
 

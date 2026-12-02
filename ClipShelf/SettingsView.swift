@@ -18,9 +18,11 @@ struct SettingsView: View {
                 .tabItem { Label("Pinboards", systemImage: "pin") }
             ScriptSettings(preferences: preferences)
                 .tabItem { Label("Scripts", systemImage: "curlybraces") }
+            AnonymizerSettings(service: AnonymizerService.shared)
+                .tabItem { Label("Anonymizer", systemImage: "lock.shield") }
         }
         .padding()
-        .frame(width: 560, height: 520)
+        .frame(width: 600, height: 560)
     }
 }
 
@@ -333,4 +335,151 @@ private struct ScriptSettings: View {
     }
 
     private func reload() { scripts = ScriptRunner.scripts() }
+}
+
+
+private struct AnonymizerSettings: View {
+    @Bindable var service: AnonymizerService
+    @State private var alwaysRedactText = ""
+    @State private var neverRedactText = ""
+
+    private static let piiAndOrgsPreset: Set<EntityCategory> = [
+        .person, .organization, .properName, .abbreviation, .email, .phone, .identifier
+    ]
+    private static let minimalPIIPreset: Set<EntityCategory> = [
+        .person, .email, .phone, .identifier
+    ]
+
+    var body: some View {
+        Form {
+            Section("Local Engine") {
+                Picker("Engine", selection: $service.config.backend) {
+                    ForEach(EngineBackend.allCases) { backend in
+                        Text(backend.displayName).tag(backend)
+                    }
+                }
+
+                if service.config.backend == .ollama {
+                    TextField("Ollama URL", text: $service.config.ollamaBaseURL)
+                    HStack {
+                        if service.ollamaModels.isEmpty {
+                            LabeledContent("Model", value: service.ollamaConnected ? "No models pulled" : "Ollama offline")
+                        } else {
+                            Picker("Model", selection: $service.config.ollamaModel) {
+                                ForEach(service.ollamaModels, id: \.self) { model in
+                                    Text(model).tag(model)
+                                }
+                            }
+                        }
+                        Button {
+                            Task { await service.refreshBackends() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .help("Refresh Ollama models")
+                    }
+                }
+
+                LabeledContent("Apple Intelligence", value: service.appleIntelligenceStatusText)
+            }
+
+            Section("Replacement & Workflow") {
+                Picker("Style", selection: $service.config.replacementStyle) {
+                    ForEach(ReplacementStyle.allCases) { style in
+                        Text(style.detailLabel).tag(style)
+                    }
+                }
+                Toggle("Review output before pasting (⌥↩)", isOn: $service.config.reviewBeforePaste)
+                Toggle("Hybrid deterministic pre-pass before LLM", isOn: $service.config.useRulePrePass)
+                Toggle("Strict Mode (all Eigennamen & ambiguous abbreviations)", isOn: $service.config.strictMode)
+                Toggle("Preserve standard acronyms (GxP, FDA, EMA, SOP…)", isOn: $service.config.preserveStandardAcronyms)
+            }
+
+            Section {
+                HStack {
+                    Text("Presets:")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("All") { service.config.enabledCategories = Set(EntityCategory.allCases) }
+                        .controlSize(.mini)
+                    Button("PII & Orgs") { service.config.enabledCategories = Self.piiAndOrgsPreset }
+                        .controlSize(.mini)
+                    Button("Minimal") { service.config.enabledCategories = Self.minimalPIIPreset }
+                        .controlSize(.mini)
+                    Button("None") { service.config.enabledCategories = [] }
+                        .controlSize(.mini)
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+                    ForEach(EntityCategory.allCases) { category in
+                        Toggle(isOn: Binding(
+                            get: { service.config.enabledCategories.contains(category) },
+                            set: { on in
+                                if on {
+                                    service.config.enabledCategories.insert(category)
+                                } else {
+                                    service.config.enabledCategories.remove(category)
+                                }
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(category.displayName).font(.callout)
+                                Text(category.shortHint).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                }
+            } header: {
+                Text("Categories to Mask")
+            }
+
+            Section("Always Redact (one term per line)") {
+                TextEditor(text: $alwaysRedactText)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minHeight: 60)
+            }
+
+            Section("Never Redact / Keep-List (one term per line)") {
+                TextEditor(text: $neverRedactText)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minHeight: 60)
+            }
+
+            Section("Custom LLM Instructions") {
+                TextEditor(text: $service.config.customInstructions)
+                    .font(.body)
+                    .frame(minHeight: 54)
+            }
+
+            Section("Entity Vault (for De-anonymize)") {
+                HStack {
+                    Text("\(service.vaultEntries.count) mapped entities")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Import…") { service.importVaultPanel() }
+                    Button("Export…") { service.exportVaultPanel() }
+                        .disabled(service.vaultEntries.isEmpty)
+                    Button("Clear", role: .destructive) { service.resetVault() }
+                        .disabled(service.vaultEntries.isEmpty)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            alwaysRedactText = service.config.alwaysRedactTerms.joined(separator: "\n")
+            neverRedactText = service.config.neverRedactTerms.joined(separator: "\n")
+            Task { await service.refreshBackends() }
+        }
+        .onDisappear {
+            service.config.alwaysRedactTerms = alwaysRedactText
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            service.config.neverRedactTerms = neverRedactText
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+    }
 }

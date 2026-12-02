@@ -100,9 +100,22 @@ struct CardView: View {
     }
 
     private var footer: some View {
-        HStack {
+        let tokenCount = item.text.map { AnonymizerService.shared.vaultTokenCount(in: $0) } ?? 0
+        return HStack(spacing: 4) {
             Text(detailText).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
+            if tokenCount > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "lock.open.fill")
+                    Text("\(tokenCount)")
+                }
+                .font(.caption2.monospacedDigit())
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .foregroundStyle(Color.accentColor)
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                .help("Contains mapped vault tokens — press ⌥↩ to restore originals")
+            }
             if index < 9 {
                 Text("⌘\(index + 1)")
                     .font(.caption2.monospaced())

@@ -13,6 +13,8 @@ struct ShelfView: View {
                 cards
                 if model.mode == .editing {
                     EditOverlay(model: model)
+                } else if model.mode == .anonymizeReview {
+                    AnonymizeReviewOverlay(model: model)
                 } else if model.mode != .browse {
                     MenuOverlay(model: model)
                 }
@@ -26,7 +28,9 @@ struct ShelfView: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .onAppear { searchFocused = true }
         .onChange(of: model.store.revision) { model.reload() }
-        .onChange(of: model.mode) { searchFocused = model.mode != .editing }
+        .onChange(of: model.mode) {
+            searchFocused = (model.mode == .browse || model.mode == .transforms || model.mode == .pinboardPicker)
+        }
     }
 
     private var header: some View {
@@ -98,6 +102,19 @@ struct ShelfView: View {
     private func contextMenu(for item: ClipItem, index: Int) -> some View {
         Button("Paste") { model.onPaste(item, false) }
         Button("Paste as Plain Text") { model.onPaste(item, true) }
+        if item.text != nil && item.kind != .image {
+            let hasTokens = item.text.map { AnonymizerService.shared.vaultTokenCount(in: $0) > 0 } ?? false
+            Button(hasTokens ? "De-anonymize & Paste… (⌥↩)" : "Paste Anonymized… (⌥↩)") {
+                model.selectedIndex = index
+                model.triggerSmartAnonymize(for: item, bypassReview: false)
+            }
+            if !hasTokens {
+                Button("Anonymize with Mock Values…") {
+                    model.selectedIndex = index
+                    model.triggerSmartAnonymize(for: item, bypassReview: false, styleOverride: .mockValues)
+                }
+            }
+        }
         Button("Copy") { model.onCopy(item) }
         Divider()
         if ShelfViewModel.canEditText(item) {
@@ -128,6 +145,7 @@ struct ShelfView: View {
             Group {
                 Text("↩ paste")
                 Text("⇧↩ plain")
+                Text("⌥↩ anon")
                 Text("⌘1-9 quick")
                 Text("⌘K transform")
                 Text("⌘O edit")
@@ -335,5 +353,106 @@ private struct MenuOverlay: View {
         .padding(.vertical, 5)
         .background(selected ? AnyShapeStyle(.tint.opacity(0.3)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
+    }
+}
+
+
+/// Previews anonymized (or restored) output before pasting, with style switching and Quick Redact.
+private struct AnonymizeReviewOverlay: View {
+    @Bindable var model: ShelfViewModel
+    @FocusState private var quickTermFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: model.reviewIsDeAnonymize ? "lock.open.fill" : "lock.shield")
+                    .foregroundStyle(Color.accentColor)
+                Text(model.reviewIsDeAnonymize ? "Review Restored Output" : "Review Anonymized Output")
+                    .font(.headline)
+
+                if model.reviewReplacementCount > 0 {
+                    Text("\(model.reviewReplacementCount) mapped")
+                        .font(.caption.monospacedDigit())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.15), in: Capsule())
+                }
+
+                Spacer()
+
+                if !model.reviewIsDeAnonymize {
+                    Picker("Style", selection: $model.reviewStyle) {
+                        ForEach(ReplacementStyle.allCases) { style in
+                            Text(style.displayName).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 245)
+                    .onChange(of: model.reviewStyle) { model.reRunReviewAnonymization() }
+
+                    Toggle("Strict", isOn: $model.reviewStrict)
+                        .toggleStyle(.checkbox)
+                        .font(.caption)
+                        .onChange(of: model.reviewStrict) { model.reRunReviewAnonymization() }
+                }
+            }
+
+            TextEditor(text: $model.reviewOutput)
+                .font(model.reviewSourceItem?.isCode == true || model.reviewOutput.contains("\t")
+                      ? .system(.body, design: .monospaced)
+                      : .body)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+
+            HStack(spacing: 8) {
+                if !model.reviewIsDeAnonymize {
+                    Image(systemName: "plus.magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Missed name (e.g. Activoris)…", text: $model.reviewQuickTerm)
+                        .textFieldStyle(.plain)
+                        .focused($quickTermFocused)
+                        .onSubmit { model.applyQuickRedactInReview() }
+                        .frame(maxWidth: 210)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+
+                    Picker("Category", selection: $model.reviewQuickCategory) {
+                        Text("Org").tag(EntityCategory.organization)
+                        Text("Name").tag(EntityCategory.properName)
+                        Text("Person").tag(EntityCategory.person)
+                        Text("Abbrev").tag(EntityCategory.abbreviation)
+                        Text("Other").tag(EntityCategory.other)
+                    }
+                    .labelsHidden()
+                    .frame(width: 82)
+
+                    Button("Redact") { model.applyQuickRedactInReview() }
+                        .controlSize(.small)
+                        .disabled(model.reviewQuickTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                Spacer()
+
+                Text("⌘↩ paste · esc cancel")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Button("Cancel") { model.cancelReview() }
+                    .keyboardShortcut(.cancelAction)
+
+                Button("Copy") { model.copyReviewOutput() }
+
+                Button("Paste") { model.confirmReviewPaste() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: 760)
+        .frame(maxHeight: .infinity)
+        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .shadow(radius: 12)
     }
 }

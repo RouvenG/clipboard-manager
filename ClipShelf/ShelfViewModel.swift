@@ -51,6 +51,7 @@ enum ShelfMode: Equatable {
     case transforms
     case pinboardPicker
     case editing
+    case anonymizeReview
 }
 
 @Observable
@@ -77,6 +78,7 @@ final class ShelfViewModel {
     var onPaste: (ClipItem, Bool) -> Void = { _, _ in }
     var onPasteText: (String, ClipItem) -> Void = { _, _ in }
     var onCopy: (ClipItem) -> Void = { _ in }
+    var onCopyText: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
     var onOpenSettings: () -> Void = {}
 
@@ -103,6 +105,11 @@ final class ShelfViewModel {
         editingItemID = nil
         draft = ""
         draftName = ""
+        reviewSourceItem = nil
+        reviewOutput = ""
+        reviewQuickTerm = ""
+        reviewReplacementCount = 0
+        reviewIsDeAnonymize = false
         menuQuery = ""
         status = nil
         selectedIndex = 0
@@ -165,6 +172,7 @@ final class ShelfViewModel {
         case .transforms: "Filter transforms"
         case .pinboardPicker: "Pinboard name (Return creates it if new)"
         case .editing: "Editing"
+        case .anonymizeReview: "Review anonymized output"
         }
     }
 
@@ -192,6 +200,18 @@ final class ShelfViewModel {
                 onPasteText(try function(text), item)
             } catch {
                 status = error.localizedDescription
+            }
+        case .asyncBuiltin(let function):
+            isRunningScript = true
+            status = "Running \(transform.name)…"
+            Task {
+                defer { isRunningScript = false }
+                do {
+                    let output = try await function(text)
+                    onPasteText(output, item)
+                } catch {
+                    status = error.localizedDescription
+                }
             }
         case .script(let url):
             isRunningScript = true
@@ -281,6 +301,148 @@ final class ShelfViewModel {
         if let index = visibleItems.firstIndex(where: { $0.id == id }) { selectedIndex = index }
     }
 
+    // MARK: Anonymize Review
+
+    var reviewSourceItem: ClipItem?
+    var reviewOutput = ""
+    var reviewStyle: ReplacementStyle = .consistentPlaceholders
+    var reviewStrict = false
+    var reviewReplacementCount = 0
+    var reviewIsDeAnonymize = false
+    var reviewQuickTerm = ""
+    var reviewQuickCategory: EntityCategory = .organization
+    var isAnonymizing = false
+
+    func triggerSmartAnonymize(for item: ClipItem, bypassReview: Bool, styleOverride: ReplacementStyle? = nil) {
+        guard let text = item.text, item.kind != .image else {
+            status = "Anonymizer works on text items"
+            return
+        }
+        guard !isAnonymizing else { return }
+
+        let service = AnonymizerService.shared
+        let hasVaultTokens = styleOverride == nil && service.vaultTokenCount(in: text) > 0
+        let chosenStyle = styleOverride ?? service.config.replacementStyle
+        let chosenStrict = service.config.strictMode
+
+        isAnonymizing = true
+        isRunningScript = true
+        status = hasVaultTokens ? "Restoring from vault…" : "Anonymizing locally…"
+
+        Task {
+            defer {
+                isAnonymizing = false
+                isRunningScript = false
+            }
+            do {
+                if hasVaultTokens {
+                    let restored = await service.deAnonymize(text)
+                    if bypassReview || !service.config.reviewBeforePaste {
+                        onPasteText(restored, item)
+                    } else {
+                        reviewSourceItem = item
+                        reviewOutput = restored
+                        reviewStyle = chosenStyle
+                        reviewStrict = chosenStrict
+                        reviewReplacementCount = service.vaultTokenCount(in: text)
+                        reviewIsDeAnonymize = true
+                        reviewQuickTerm = ""
+                        status = nil
+                        mode = .anonymizeReview
+                    }
+                } else {
+                    let res = try await service.anonymize(text, strictOverride: chosenStrict, styleOverride: chosenStyle)
+                    if bypassReview || !service.config.reviewBeforePaste {
+                        onPasteText(res.output, item)
+                    } else {
+                        reviewSourceItem = item
+                        reviewOutput = res.output
+                        reviewStyle = chosenStyle
+                        reviewStrict = chosenStrict
+                        reviewReplacementCount = res.replacementsCount
+                        reviewIsDeAnonymize = false
+                        reviewQuickTerm = ""
+                        status = nil
+                        mode = .anonymizeReview
+                    }
+                }
+            } catch {
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    func reRunReviewAnonymization() {
+        guard let item = reviewSourceItem, let text = item.text, !reviewIsDeAnonymize else { return }
+        guard !isAnonymizing else { return }
+        isAnonymizing = true
+        isRunningScript = true
+        let chosenStyle = reviewStyle
+        let chosenStrict = reviewStrict
+
+        Task {
+            defer {
+                isAnonymizing = false
+                isRunningScript = false
+            }
+            do {
+                let res = try await AnonymizerService.shared.anonymize(
+                    text,
+                    strictOverride: chosenStrict,
+                    styleOverride: chosenStyle
+                )
+                reviewOutput = res.output
+                reviewReplacementCount = res.replacementsCount
+                status = nil
+            } catch {
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    func applyQuickRedactInReview() {
+        let trimmed = reviewQuickTerm.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let style = reviewStyle
+        let cat = reviewQuickCategory
+        let current = reviewOutput
+        reviewQuickTerm = ""
+
+        Task {
+            let updated = await AnonymizerService.shared.quickRedact(
+                term: trimmed,
+                category: cat,
+                in: current,
+                style: style
+            )
+            reviewOutput = updated
+            if updated != current {
+                reviewReplacementCount += 1
+            }
+            status = "Redacted \"\(trimmed)\" and saved to Always Redact"
+        }
+    }
+
+    func confirmReviewPaste() {
+        guard let item = reviewSourceItem else { return cancelReview() }
+        let text = reviewOutput
+        cancelReview()
+        onPasteText(text, item)
+    }
+
+    func copyReviewOutput() {
+        let text = reviewOutput
+        cancelReview()
+        onCopyText(text)
+    }
+
+    func cancelReview() {
+        reviewSourceItem = nil
+        reviewOutput = ""
+        reviewQuickTerm = ""
+        mode = .browse
+    }
+
     // MARK: Drag and drop
 
     /// The card being dragged inside the shelf. Set when a drag starts, cleared on drop or when the shelf hides.
@@ -318,13 +480,15 @@ final class ShelfViewModel {
     func handleKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let command = flags.contains(.command)
+        let option = flags.contains(.option)
         let shift = flags.contains(.shift)
         let key = Int(event.keyCode)
 
         switch mode {
-        case .browse: return handleBrowseKey(key: key, command: command, shift: shift, characters: event.charactersIgnoringModifiers)
+        case .browse: return handleBrowseKey(key: key, command: command, option: option, shift: shift, characters: event.charactersIgnoringModifiers)
         case .transforms, .pinboardPicker: return handleMenuKey(key: key, shift: shift)
         case .editing: return handleEditKey(key: key, command: command, shift: shift, characters: event.charactersIgnoringModifiers)
+        case .anonymizeReview: return handleReviewKey(key: key, command: command, shift: shift, characters: event.charactersIgnoringModifiers)
         }
     }
 
@@ -353,7 +517,29 @@ final class ShelfViewModel {
         return NSApp.sendAction(Selector(action), to: nil, from: nil)
     }
 
-    private func handleBrowseKey(key: Int, command: Bool, shift: Bool, characters: String?) -> Bool {
+    private func handleReviewKey(key: Int, command: Bool, shift: Bool, characters: String?) -> Bool {
+        if key == kVK_Escape {
+            cancelReview()
+            return true
+        }
+        guard command else { return false }
+        if key == kVK_Return || key == kVK_ANSI_KeypadEnter {
+            confirmReviewPaste()
+            return true
+        }
+        let action: String
+        switch characters?.lowercased() {
+        case "x": action = "cut:"
+        case "c": action = "copy:"
+        case "v": action = "paste:"
+        case "a": action = "selectAll:"
+        case "z": action = shift ? "redo:" : "undo:"
+        default: return false
+        }
+        return NSApp.sendAction(Selector(action), to: nil, from: nil)
+    }
+
+    private func handleBrowseKey(key: Int, command: Bool, option: Bool, shift: Bool, characters: String?) -> Bool {
         let count = visibleItems.count
         switch key {
         case kVK_Escape:
@@ -369,7 +555,13 @@ final class ShelfViewModel {
             selectedIndex = 0
             return true
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            if let item = selectedItem { onPaste(item, shift) }
+            if let item = selectedItem {
+                if option {
+                    triggerSmartAnonymize(for: item, bypassReview: shift)
+                } else {
+                    onPaste(item, shift)
+                }
+            }
             return true
         case kVK_Tab:
             cycleTab(forward: !shift)

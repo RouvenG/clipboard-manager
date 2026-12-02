@@ -13,6 +13,7 @@ enum TransformError: LocalizedError {
 struct Transform: Identifiable {
     enum Action {
         case builtin((String) throws -> String)
+        case asyncBuiltin((String) async throws -> String)
         case script(URL)
     }
 
@@ -24,6 +25,38 @@ struct Transform: Identifiable {
 
 enum BuiltinTransforms {
     static let all: [Transform] = [
+        Transform(
+            id: "anon.local",
+            name: "Anonymize (Local)",
+            detail: "Mask PII, companies, trials & abbreviations",
+            action: .asyncBuiltin { input in
+                try await AnonymizerService.shared.anonymize(input).output
+            }
+        ),
+        Transform(
+            id: "anon.mock",
+            name: "Anonymize with Mock Values",
+            detail: "Replace with realistic fake names & companies",
+            action: .asyncBuiltin { input in
+                try await AnonymizerService.shared.anonymize(input, styleOverride: .mockValues).output
+            }
+        ),
+        Transform(
+            id: "anon.strict",
+            name: "Anonymize (Strict)",
+            detail: "Aggressively mask all Eigennamen & abbreviations",
+            action: .asyncBuiltin { input in
+                try await AnonymizerService.shared.anonymize(input, strictOverride: true).output
+            }
+        ),
+        Transform(
+            id: "anon.restore",
+            name: "De-anonymize (Vault)",
+            detail: "Restore placeholders or mock values to originals",
+            action: .asyncBuiltin { input in
+                await AnonymizerService.shared.deAnonymize(input)
+            }
+        ),
         Transform(id: "json.pretty", name: "JSON: Pretty", detail: "Indent JSON, keep key order", action: .builtin(JSONFormatter.pretty)),
         Transform(id: "json.minify", name: "JSON: Minify", detail: "Strip JSON whitespace", action: .builtin(JSONFormatter.minify)),
         Transform(id: "ws.trim", name: "Trim whitespace", detail: "Trim ends and trailing spaces per line", action: .builtin(Whitespace.trim)),
