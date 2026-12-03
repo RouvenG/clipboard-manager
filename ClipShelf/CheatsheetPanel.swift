@@ -129,10 +129,11 @@ final class CheatsheetModel {
     }
 }
 
-/// The cheatsheet panel sits above the shelf. It takes key status for its search field, so opening it closes
-/// the shelf and the other way round.
+/// The cheatsheet panel opens at the bottom of the screen or above the shelf. It takes key status for its search
+/// field, so opening it closes the shelf and the other way round.
 final class CheatsheetController: NSObject, NSWindowDelegate {
     private let monitor: ClipboardMonitor
+    private let preferences: Preferences
     let model = CheatsheetModel()
     private(set) var panel: ShelfPanel?
     private var keyMonitor: Any?
@@ -141,8 +142,9 @@ final class CheatsheetController: NSObject, NSWindowDelegate {
 
     static let height: CGFloat = 380
 
-    init(monitor: ClipboardMonitor) {
+    init(monitor: ClipboardMonitor, preferences: Preferences = .shared) {
         self.monitor = monitor
+        self.preferences = preferences
         super.init()
         model.onCopy = { [weak self] text in self?.copy(text) }
         model.onClose = { [weak self] in self?.hide() }
@@ -158,14 +160,20 @@ final class CheatsheetController: NSObject, NSWindowDelegate {
         self.panel = panel
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let visible = screen?.visibleFrame {
-            let inset: CGFloat = 8
-            let bottom = visible.minY + inset + ShelfController.height + inset
-            let height = min(Self.height, visible.maxY - inset - bottom)
-            panel.setFrame(NSRect(x: visible.minX + inset, y: bottom, width: visible.width - inset * 2, height: height),
-                           display: true)
+            panel.setFrame(Self.frame(in: visible, position: preferences.cheatsheetPosition), display: true)
         }
         panel.makeKeyAndOrderFront(nil)
         installKeyMonitor()
+    }
+
+    static func frame(in visible: NSRect, position: CheatsheetPosition) -> NSRect {
+        let inset: CGFloat = 8
+        let bottom = switch position {
+        case .bottom: visible.minY + inset
+        case .aboveShelf: visible.minY + inset + ShelfController.height + inset
+        }
+        let height = min(Self.height, visible.maxY - inset - bottom)
+        return NSRect(x: visible.minX + inset, y: bottom, width: visible.width - inset * 2, height: height)
     }
 
     func hide() {

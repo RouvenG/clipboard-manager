@@ -94,7 +94,7 @@ History older than the retention window (default 30 days, configurable, or forev
 
 ## Cheatsheets
 
-⌥⌘/ opens a cheatsheet panel above the shelf (change it in Settings > General). Each sheet is a tab: typing filters it, ↑↓ select, ↩ or a click copies the command, ⇥ or ⌘1 to ⌘9 switch sheets, ⌘N creates a sheet and ⌘O opens the current one in your editor. Copied commands stay out of the history.
+⌥⌘/ opens a cheatsheet panel at the bottom of the screen, where the shelf opens (Settings > General changes the shortcut, or opens the panel above the shelf instead). Each sheet is a tab: typing filters it, ↑↓ select, ↩ or a click copies the command, ⇥ or ⌘1 to ⌘9 switch sheets, ⌘N creates a sheet and ⌘O opens the current one in your editor. Copied commands stay out of the history.
 
 Sheets are Markdown files in `~/Library/Application Support/ClipShelf/Cheatsheets` (Settings > General > Cheatsheets > Open in Finder), reloaded each time the panel opens. ClipShelf seeds `Vim.md` and `gcloud.md` the first time it starts; deleted starter sheets don't come back.
 

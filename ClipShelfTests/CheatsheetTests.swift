@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 import Foundation
 import Testing
@@ -160,5 +161,24 @@ struct CheatsheetLibraryTests {
         Preferences(defaults: defaults).cheatsheetShortcut = custom
         #expect(Preferences(defaults: defaults).cheatsheetShortcut == custom)
         #expect(Preferences(defaults: defaults).shelfShortcut == .shelfDefault)
+    }
+}
+
+struct CheatsheetPositionTests {
+    @Test func opensAtTheBottomByDefaultOrAboveTheShelf() throws {
+        let suite = "clipshelf.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(Preferences(defaults: defaults).cheatsheetPosition == .bottom)
+        Preferences(defaults: defaults).cheatsheetPosition = .aboveShelf
+        #expect(Preferences(defaults: defaults).cheatsheetPosition == .aboveShelf)
+
+        let visible = NSRect(x: 0, y: 25, width: 1512, height: 920)
+        let bottom = CheatsheetController.frame(in: visible, position: .bottom)
+        let above = CheatsheetController.frame(in: visible, position: .aboveShelf)
+        #expect(bottom == NSRect(x: 8, y: 33, width: 1496, height: CheatsheetController.height))
+        #expect(above.minY == 33 + ShelfController.height + 8)
+        #expect(above.maxY <= visible.maxY - 8)
     }
 }

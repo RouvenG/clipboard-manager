@@ -57,9 +57,12 @@ private struct GeneralSettings: View {
                                 defaultShortcut: .cheatsheetDefault, hotKey: cheatsheetHotKey)
             }
             Section("Cheatsheets") {
+                Picker("Open at", selection: $preferences.cheatsheetPosition) {
+                    ForEach(CheatsheetPosition.allCases) { Text($0.title).tag($0) }
+                }
                 LabeledContent("Folder", value: AppPaths.cheatsheetsDirectory.path)
                 Button("Open in Finder") { NSWorkspace.shared.open(AppPaths.cheatsheetsDirectory) }
-                Text("One Markdown file per sheet with `# Title` and `## Section` headings. Each list item is a command in backticks followed by what it does, like - `gcloud auth login` Sign in. The panel opens above the shelf; click or ↩ copies a command.")
+                Text("One Markdown file per sheet with `# Title` and `## Section` headings. Each list item is a command in backticks followed by what it does, like - `gcloud auth login` Sign in. Click or ↩ copies a command.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("History") {

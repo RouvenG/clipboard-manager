@@ -1,6 +1,20 @@
 import Foundation
 import Observation
 
+/// Where the cheatsheet panel opens. The shelf and the panel close each other, so both can use the bottom edge.
+enum CheatsheetPosition: String, CaseIterable, Identifiable {
+    case bottom, aboveShelf
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .bottom: "Bottom of the screen"
+        case .aboveShelf: "Above the shelf"
+        }
+    }
+}
+
 @Observable
 final class Preferences {
     static let shared = Preferences()
@@ -43,6 +57,10 @@ final class Preferences {
         didSet { defaults.set(try? JSONEncoder().encode(cheatsheetShortcut), forKey: Keys.cheatsheetShortcut) }
     }
 
+    var cheatsheetPosition: CheatsheetPosition {
+        didSet { defaults.set(cheatsheetPosition.rawValue, forKey: Keys.cheatsheetPosition) }
+    }
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -63,6 +81,7 @@ final class Preferences {
         cheatsheetShortcut = defaults.data(forKey: Keys.cheatsheetShortcut)
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
             .flatMap { $0.isValid ? $0 : nil } ?? .cheatsheetDefault
+        cheatsheetPosition = defaults.string(forKey: Keys.cheatsheetPosition).flatMap(CheatsheetPosition.init) ?? .bottom
     }
 
     private enum Keys {
@@ -72,6 +91,7 @@ final class Preferences {
         static let scriptRuntimePath = "scriptRuntimePath"
         static let shelfShortcut = "shelfShortcut"
         static let cheatsheetShortcut = "cheatsheetShortcut"
+        static let cheatsheetPosition = "cheatsheetPosition"
     }
 }
 
