@@ -56,6 +56,8 @@ final class Pinboard {
     var name: String = ""
     var createdAt: Date = Date()
     var sortIndex: Int = 0
+    /// Index into `PinboardColor`. Boards made before colors existed have none and get one by position.
+    var colorIndex: Int?
     var items: [ClipItem] = []
 
     init(name: String, sortIndex: Int) {

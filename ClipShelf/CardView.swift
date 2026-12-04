@@ -18,6 +18,10 @@ struct CardView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(10)
+            PinboardBadges(boards: item.pinboards)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 5)
             footer
         }
         .frame(width: Self.size.width, height: Self.size.height)

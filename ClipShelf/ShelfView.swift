@@ -149,9 +149,32 @@ private struct TabDropTarget: View {
     let tab: ShelfTab
     @State private var isTargeted = false
 
+    private var board: Pinboard? {
+        guard case .pinboard(let id) = tab else { return nil }
+        return model.boards.first { $0.id == id }
+    }
+
     var body: some View {
-        Button(model.title(of: tab)) { model.tab = tab }
+        Button { model.tab = tab } label: {
+            HStack(spacing: 5) {
+                if let board {
+                    Circle().fill(board.color.color).frame(width: 8, height: 8)
+                }
+                Text(model.title(of: tab))
+            }
+        }
             .buttonStyle(TabButtonStyle(isSelected: model.tab == tab, isDropTarget: isTargeted))
+            .contextMenu {
+                if let board {
+                    Picker("Color", selection: Binding(
+                        get: { board.color },
+                        set: { model.store.setColor(of: board, to: $0) })) {
+                        ForEach(PinboardColor.allCases) { color in
+                            Label { Text(color.name) } icon: { Image(nsImage: color.swatch) }.tag(color)
+                        }
+                    }
+                }
+            }
             .onDrop(of: [.item], isTargeted: $isTargeted) { _ in
                 guard model.draggedItemID != nil else { return false }
                 let copy = NSEvent.modifierFlags.contains(.option)
@@ -308,7 +331,7 @@ private struct MenuOverlay: View {
                 ForEach(Array(options.enumerated()), id: \.element.id) { index, board in
                     let contains = item.map { item in board.items.contains { $0.id == item.id } } ?? false
                     row(title: board.name, detail: contains ? "Pinned, Return removes" : "\(board.items.count) items",
-                        icon: contains ? "pin.fill" : "pin", selected: index == model.menuIndex)
+                        icon: contains ? "pin.fill" : "pin", tint: board.color.color, selected: index == model.menuIndex)
                         .onTapGesture { model.choosePinboard(at: index) }
                 }
                 let newName = model.menuQuery.trimmingCharacters(in: .whitespaces)
@@ -324,9 +347,9 @@ private struct MenuOverlay: View {
         .shadow(radius: 12)
     }
 
-    private func row(title: String, detail: String, icon: String, selected: Bool) -> some View {
+    private func row(title: String, detail: String, icon: String, tint: Color? = nil, selected: Bool) -> some View {
         HStack {
-            Image(systemName: icon).frame(width: 18)
+            Image(systemName: icon).frame(width: 18).foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary))
             Text(title)
             Spacer()
             Text(detail).foregroundStyle(.secondary).font(.caption).lineLimit(1)

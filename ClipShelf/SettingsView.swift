@@ -281,6 +281,15 @@ private struct PinboardSettings: View {
             Section("Pinboards") {
                 ForEach(boards) { board in
                     HStack {
+                        Picker("Color", selection: Binding(
+                            get: { board.color },
+                            set: { store.setColor(of: board, to: $0); reload() })) {
+                            ForEach(PinboardColor.allCases) { color in
+                                Label { Text(color.name) } icon: { Image(nsImage: color.swatch) }.tag(color)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                         TextField("Name", text: Binding(
                             get: { board.name },
                             set: { store.rename(board, to: $0) }))
@@ -297,7 +306,7 @@ private struct PinboardSettings: View {
                     Button("Add", action: create).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            Text("In the shelf: ⌘P adds the selected card to a pinboard, Tab switches between History and pinboards. Deleting a pinboard keeps its items in History.")
+            Text("In the shelf: ⌘P adds the selected card to a pinboard, Tab switches between History and pinboards. Cards show a badge with each pinboard's color and name; right-click a pinboard tab to change its color. Deleting a pinboard keeps its items in History.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
